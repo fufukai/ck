@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高级幸运大转盘</title>
+    <style>
+        :root {
+            --color-1: #ff7675;
+            --color-2: #74b9ff;
+            --pointer-color: #2d3436;
+            --primary-btn: #6c5ce7;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            width: 360px;
+        }
+
+        /* 转盘样式 */
+        .wheel-wrapper {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 30px auto;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 18px solid transparent;
+            border-right: 18px solid transparent;
+            border-top: 35px solid var(--pointer-color);
+            z-index: 10;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.2));
+        }
+
+        #wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 10px solid #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.15, 0, 0.2, 1);
+            cursor: pointer;
+            background: conic-gradient(
+                var(--color-1) 0deg 180deg,
+                var(--color-2) 180deg 360deg
+            );
+        }
+
+        .label {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.4rem;
+            text-shadow: 1px 1px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        .label-1 { transform: rotate(90deg) translateY(-70px); }
+        .label-2 { transform: rotate(270deg) translateY(-70px); }
+
+        /* 编辑区域 */
+        .edit-area {
+            margin-top: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            background: #f1f3f5;
+            padding: 2px 15px;
+            border-radius: 12px;
+        }
+
+        input {
+            border: none;
+            background: transparent;
+            padding: 12px;
+            font-size: 1rem;
+            outline: none;
+            width: 100%;
+            color: #444;
+        }
+
+        /* 自定义弹窗 (Modal) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+            display: none; /* 默认隐藏 */
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-card {
+            background: white;
+            padding: 40px;
+            border-radius: 30px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+            max-width: 80%;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: scale(1);
+        }
+
+        .result-title {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .result-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--primary-btn);
+            margin: 15px 0 30px 0;
+            display: block;
+        }
+
+        .retry-btn {
+            background: var(--primary-btn);
+            color: white;
+            border: none;
+            padding: 12px 40px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4);
+        }
+
+        .retry-btn:hover {
+            transform: translateY(-2px);
+            background: #5b4bc4;
+        }
+
+        .hint { margin-top: 15px; color: #999; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="margin:0; color: #333;">🎡 幸运大转盘</h2>
+    
+    <div class="wheel-wrapper">
+        <div class="pointer"></div>
+        <div id="wheel" onclick="spinWheel()">
+            <div class="label label-1" id="text-display-1">火锅</div>
+            <div class="label label-2" id="text-display-2">烧烤</div>
+        </div>
+    </div>
+
+    <div class="edit-area">
+        <div class="input-group">
+            <span style="color: var(--color-1)">●</span>
+            <input type="text" id="input-1" value="火锅" oninput="updateText(1)">
+        </div>
+        <div class="input-group">
+            <span style="color: var(--color-2)">●</span>
+            <input type="text" id="input-2" value="烧烤" oninput="updateText(2)">
+        </div>
+    </div>
+    <p class="hint">点击转盘即可开始</p>
+</div>
+
+<div class="modal-overlay" id="modal">
+    <div class="modal-card">
+        <div class="result-title">🎉 最终结果是</div>
+        <span class="result-value" id="result-text">什么呢？</span>
+        <button class="retry-btn" onclick="closeModal()">再来一次</button>
+    </div>
+</div>
+
+<script>
+    let currentRotation = 0;
+    let isSpinning = false;
+
+    function updateText(id) {
+        const val = document.getElementById(`input-${id}`).value;
+        document.getElementById(`text-display-${id}`).innerText = val || `选项${id}`;
+    }
+
+    function spinWheel() {
+        if (isSpinning) return;
+
+        isSpinning = true;
+        // 随机旋转：基础圈数 + 随机度数
+        const randomExtra = Math.floor(Math.random() * 360);
+        const totalSpin = 2160 + randomExtra; // 6圈起步
+        
+        currentRotation += totalSpin;
+
+        const wheel = document.getElementById('wheel');
+        wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+        // 动画结束后的处理
+        setTimeout(() => {
+            const finalAngle = (360 - (currentRotation % 360)) % 360;
+            let winner = "";
+            
+            if (finalAngle > 0 && finalAngle <= 180) {
+                winner = document.getElementById('input-1').value;
+            } else {
+                winner = document.getElementById('input-2').value;
+            }
+
+            showModal(winner);
+        }, 4000);
+    }
+
+    function showModal(winner) {
+        document.getElementById('result-text').innerText = winner;
+        const modal = document.getElementById('modal');
+        modal.classList.add('active');
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('modal');
+        modal.classList.remove('active');
+        isSpinning = false; // 弹窗关闭后才允许下一次旋转
+    }
+</script>
+
+</body>
+</html>
